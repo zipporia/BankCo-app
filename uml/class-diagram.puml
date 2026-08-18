@@ -1,0 +1,361 @@
+@startuml class-diagram
+
+title Cornel Bank — Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam classFontSize 12
+skinparam packageFontSize 13
+skinparam shadowing false
+skinparam linetype ortho
+
+
+' =========================================================
+' MODEL
+' =========================================================
+
+package "ciicc.bank.model" #FAFAE8 {
+
+    class Account {
+        - Long accountId
+        - String accountName
+        - String accountNumber
+        - String pinHash
+        - BigDecimal balance
+        - LocalDateTime createdAt
+        - LocalDateTime updatedAt
+        + getAccountId() : Long
+        + getAccountName() : String
+        + getAccountNumber() : String
+        + getPinHash() : String
+        + getBalance() : BigDecimal
+        + setBalance(BigDecimal) : void
+        + getCreatedAt() : LocalDateTime
+        + getUpdatedAt() : LocalDateTime
+    }
+
+
+    class Transaction {
+        - Long transactionId
+        - String accountNumber
+        - TransactionType transactionType
+        - BigDecimal amount
+        - BigDecimal balanceAfter
+        - String referenceNumber
+        - String remarks
+        - LocalDateTime createdAt
+        + getTransactionId() : Long
+        + getAccountNumber() : String
+        + getTransactionType() : TransactionType
+        + getAmount() : BigDecimal
+        + getBalanceAfter() : BigDecimal
+        + getReferenceNumber() : String
+        + getRemarks() : String
+        + getCreatedAt() : LocalDateTime
+    }
+
+
+    enum TransactionType {
+        DEPOSIT
+        WITHDRAW
+        TRANSFER_OUT
+        TRANSFER_IN
+        --
+        + displayName() : String
+    }
+
+    Transaction --> TransactionType
+}
+
+
+' =========================================================
+' DAO
+' =========================================================
+
+package "ciicc.bank.dao" #EAF4FF {
+
+    interface AccountDAO {
+        + createAccount(Account) : void
+        + findByAccountNumber(String) : Optional<Account>
+        + findAllAccount() : List<Account>
+        + updateBalance(String, BigDecimal) : void
+        + updateBalance(Connection, String, BigDecimal) : void
+    }
+
+
+    interface TransactionDAO {
+        + saveTxn(Transaction) : void
+        + saveTxn(Connection, Transaction) : void
+        + findByAccountNumber(String) : List<Transaction>
+    }
+}
+
+
+' =========================================================
+' DAO IMPLEMENTATION
+' =========================================================
+
+package "ciicc.bank.dao.impl" #EAF4FF {
+
+    class AccountDAOImpl {
+        + createAccount(Account) : void
+        + findByAccountNumber(String) : Optional<Account>
+        + findAllAccount() : List<Account>
+        + updateBalance(String, BigDecimal) : void
+        + updateBalance(Connection, String, BigDecimal) : void
+        - mapRow(ResultSet) : Account
+    }
+
+
+    class TransactionDAOImpl {
+        + saveTxn(Transaction) : void
+        + saveTxn(Connection, Transaction) : void
+        + findByAccountNumber(String) : List<Transaction>
+        - mapRow(ResultSet) : Transaction
+    }
+
+    AccountDAOImpl ..|> AccountDAO
+    TransactionDAOImpl ..|> TransactionDAO
+}
+
+
+' =========================================================
+' SERVICE
+' =========================================================
+
+package "ciicc.bank.service" #F0FFE8 {
+
+    class AuthService {
+        - AccountDAO accountDAO
+        + AuthService(AccountDAO)
+        + login(String, String) : Account
+    }
+
+
+    class AccountService {
+        - AccountDAO accountDAO
+        + AccountService(AccountDAO)
+        + createAccount(String, String, BigDecimal) : Account
+        + findAllAccounts() : List<Account>
+    }
+
+
+    class TransactionService {
+        - AccountDAO accountDAO
+        - TransactionDAO transactionDAO
+        + TransactionService(AccountDAO, TransactionDAO)
+        + deposit(Account, BigDecimal) : Transaction
+        + withdrawal(Account, BigDecimal) : Transaction
+        + transfer(Account, String, BigDecimal) : Transaction
+        + transactionHistory(Account) : List<Transaction>
+    }
+
+    AuthService --> AccountDAO
+    AccountService --> AccountDAO
+    TransactionService --> AccountDAO
+    TransactionService --> TransactionDAO
+}
+
+
+' =========================================================
+' MENU
+' =========================================================
+
+package "ciicc.bank.menu" #EFEFEF {
+
+    class MainMenu {
+        + MainMenu()
+        + start() : void
+        + mainMenu(Account) : void
+    }
+
+
+    class AuthenticationMenu {
+        + authMenu() : void
+        - promptChoice() : int
+    }
+
+
+    class CreateMenu {
+        + createAccountMenu() : void
+        - promptName() : String
+        - promptPin() : String
+        - promptAmount() : BigDecimal
+    }
+
+
+    class LoginMenu {
+        + loginAccountMenu() : void
+    }
+
+
+    class BalanceMenu {
+        + balanceInquiry(Account) : void
+    }
+
+
+    class AccountListMenu {
+        + accountList() : void
+    }
+
+
+    class DepositMenu {
+        + deposit(Account) : void
+    }
+
+
+    class WithdrawMenu {
+        + withdraw(Account) : void
+    }
+
+
+    class TransferMenu {
+        + transfer(Account) : void
+    }
+
+
+    class TransactionHistoryMenu {
+        + transactionHistory(Account) : void
+    }
+}
+
+
+' =========================================================
+' MENU RELATIONSHIPS
+' =========================================================
+
+MainMenu --> AuthenticationMenu
+MainMenu --> BalanceMenu
+MainMenu --> DepositMenu
+MainMenu --> WithdrawMenu
+MainMenu --> TransferMenu
+MainMenu --> TransactionHistoryMenu
+MainMenu --> AccountListMenu
+
+AuthenticationMenu --> CreateMenu
+AuthenticationMenu --> LoginMenu
+LoginMenu --> MainMenu
+
+CreateMenu --> AccountService
+LoginMenu --> AuthService
+AccountListMenu --> AccountService
+
+DepositMenu --> TransactionService
+WithdrawMenu --> TransactionService
+TransferMenu --> TransactionService
+TransactionHistoryMenu --> TransactionService
+
+
+' =========================================================
+' CONFIG
+' =========================================================
+
+package "ciicc.bank.config" #FFF0F0 {
+
+    class DatabaseConnection <<utility>> {
+        - {static} URL : String
+        - {static} USERNAME : String
+        - {static} PASSWORD : String
+        - DatabaseConnection()
+        + {static} getConnection() : Connection
+    }
+}
+
+
+AccountDAOImpl --> DatabaseConnection
+TransactionDAOImpl --> DatabaseConnection
+
+
+' =========================================================
+' UTIL
+' =========================================================
+
+package "ciicc.bank.util" #F5F0FF {
+
+    class AccountNumberGenerator <<utility>> {
+        - {static} PREFIX : String
+        + {static} generate() : String
+    }
+
+
+    class PinHasher <<utility>> {
+        + {static} hash(String) : String
+        + {static} verify(String, String) : boolean
+    }
+
+
+    class ReferenceNumberGenerator <<utility>> {
+        - {static} PREFIX : String
+        - {static} DATE_FORMAT : DateTimeFormatter
+        - {static} SEQUENCE : AtomicLong
+        + {static} generate() : String
+    }
+}
+
+
+AccountService --> AccountNumberGenerator
+AccountService --> PinHasher
+AuthService --> PinHasher
+TransactionService --> ReferenceNumberGenerator
+
+
+' =========================================================
+' EXCEPTIONS
+' =========================================================
+
+package "ciicc.bank.exception" #FFF5E8 {
+
+    class AccountNotFoundException
+    class InsufficientBalanceException
+    class InvalidAccountNameException
+    class InvalidAmountException
+    class InvalidPinException
+    class InvalidTransactionException
+}
+
+
+AccountNotFoundException --|> Exception
+InsufficientBalanceException --|> Exception
+InvalidAccountNameException --|> Exception
+InvalidAmountException --|> Exception
+InvalidPinException --|> Exception
+InvalidTransactionException --|> RuntimeException
+
+
+AuthService ..> AccountNotFoundException
+AuthService ..> InvalidPinException
+
+AccountService ..> InvalidAccountNameException
+AccountService ..> InvalidAmountException
+AccountService ..> InvalidPinException
+
+TransactionService ..> AccountNotFoundException
+TransactionService ..> InsufficientBalanceException
+TransactionService ..> InvalidTransactionException
+
+
+' =========================================================
+' MODEL RELATIONSHIPS
+' =========================================================
+
+AccountService --> Account
+AuthService --> Account
+TransactionService --> Account
+TransactionService --> Transaction
+TransactionService --> TransactionType
+
+
+' =========================================================
+' APPLICATION
+' =========================================================
+
+package "ciicc.bank.app" #EFEFEF {
+
+    class Main {
+        + {static} main(String[]) : void
+    }
+}
+
+Main --> MainMenu
+
+
+@enduml
