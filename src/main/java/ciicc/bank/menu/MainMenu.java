@@ -72,7 +72,8 @@ public class MainMenu {
             System.out.println("0. Logout");
             System.out.print("Please select an option (0-6): ");
 
-            int choice = Integer.parseInt(scanner.nextLine());
+//            int choice = Integer.parseInt(scanner.nextLine());
+            int choice = promptChoice();
 
             switch (choice) {
                 case 1 -> balanceMenu.balanceInquiry(account);
@@ -86,7 +87,29 @@ public class MainMenu {
                     System.out.println("\nThank you for banking with us. Have a great day!");
                     System.exit(0);
                 }
-                default -> System.out.println("\n[WARNING] Invalid option. Please select an option (1-7)");
+                default -> System.out.println("\n[WARNING] Invalid option. Please select an option (0-6)");
+            }
+        }
+    }
+
+    private int promptChoice() {
+
+        while (true) {
+
+            String input = scanner.nextLine().trim();
+
+            if (input.isEmpty()) {
+                System.out.println("[WARNING] Please select an option.");
+                System.out.print("Please select an option (0-6): ");
+                continue;
+            }
+
+            try {
+                return Integer.parseInt(input);
+
+            } catch (NumberFormatException e) {
+                System.out.println("[WARNING] Please enter a number.");
+                System.out.print("Please select an option (0-6): ");
             }
         }
     }
